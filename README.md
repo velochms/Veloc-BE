@@ -171,6 +171,8 @@ Collection filters: projects `type`, `service`, `featured` · testimonials `show
 | GET | `/admin/dashboard` | Content counts by status, lead totals by status/type, 30-day daily series, recent leads |
 | POST | `/admin/uploads` | `multipart/form-data`, field `file` (JPG/PNG/WebP/GIF/AVIF, ≤ `UPLOAD_MAX_MB`) → `{ url, key, size, mimeType }` |
 | POST | `/admin/uploads/video` | `multipart/form-data`, field `file` (MP4/WebM, ≤ `UPLOAD_VIDEO_MAX_MB`, default 50) → `{ url, key, size, mimeType }` |
+| GET | `/admin/uploads/config` | `{ mode: "direct" \| "server", maxImageMb, maxVideoMb }`: `direct` when `BLOB_READ_WRITE_TOKEN` is set |
+| POST | `/admin/uploads/client` | Vercel Blob client-upload token (`@vercel/blob/client` `upload()`); editor+, images/videos under `uploads/` only |
 
 API field names match the admin panel's types (`src/lib/types.ts`), e.g. `order`, `showOn`, `ctaLink`, `publishedAt` ("YYYY-MM-DD").
 

@@ -1,9 +1,11 @@
 /*
- * File storage behind a small interface. The local-disk driver suits a single server or a
- * mounted volume; for multiple instances or serverless hosting, add an S3/R2/GCS driver that
- * implements `StorageDriver` and select it here.
+ * File storage behind a small interface:
+ *  - Vercel Blob when BLOB_READ_WRITE_TOKEN is set (serverless hosting such as Vercel, where the
+ *    disk is read-only and wiped on every deploy);
+ *  - the local disk otherwise (development, or a single server with a persistent volume).
  */
 import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { del, put } from "@vercel/blob";
 import path from "node:path";
 import { env } from "../../config/env.js";
 
@@ -37,4 +39,25 @@ const localDriver: StorageDriver = {
   },
 };
 
-export const storage: StorageDriver = localDriver;
+/** Blob pathnames live under "uploads/", e.g. uploads/2026/12/<uuid>.png. */
+export const BLOB_PREFIX = "uploads/";
+
+const blobDriver: StorageDriver = {
+  async put(key, data, mimeType) {
+    const blob = await put(`${BLOB_PREFIX}${key}`, data, {
+      access: "public",
+      contentType: mimeType,
+      addRandomSuffix: false, // the key already holds a random UUID
+      cacheControlMaxAge: 31_536_000,
+    });
+    return { key: blob.pathname, url: blob.url, size: data.length, mimeType };
+  },
+  async delete(key) {
+    await del(key).catch(() => undefined);
+  },
+};
+
+/** True when files go to Vercel Blob; the admin then uploads straight to Blob (see uploads routes). */
+export const usesBlob = Boolean(env.BLOB_READ_WRITE_TOKEN);
+
+export const storage: StorageDriver = usesBlob ? blobDriver : localDriver;

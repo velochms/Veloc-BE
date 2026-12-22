@@ -44,6 +44,17 @@ describe("auth", () => {
       .expect(201);
   });
 
+  it("logs out (clears the cookie) even with a missing, foreign or invalid session", async () => {
+    for (const cookie of [undefined, "veloc_admin_session=not-a-real-token"]) {
+      const req = api().post("/api/v1/auth/logout").set("Origin", "http://elsewhere.test");
+      if (cookie) req.set("Cookie", cookie);
+      const res = await req.expect(204);
+      expect(String(res.headers["set-cookie"])).toMatch(/veloc_admin_session=;/);
+    }
+    // Revoking every session still needs a signed-in request.
+    await api().post("/api/v1/auth/logout?everywhere=true").expect(401);
+  });
+
   it("changing the password revokes existing sessions", async () => {
     const editor = await tokenFor("editor", "pwchange");
     await api()

@@ -46,6 +46,17 @@ describe("uploads", () => {
     expect(bad.body.error.details.fields.file).toMatch(/MP4 or WebM/);
   });
 
+  it("reports server-side uploads when Vercel Blob is not configured", async () => {
+    const auth = bearer(await login());
+    const res = await api().get("/api/v1/admin/uploads/config").set(auth).expect(200);
+    expect(res.body.data).toEqual({ mode: "server", maxImageMb: 5, maxVideoMb: 50 });
+    await api()
+      .post("/api/v1/admin/uploads/client")
+      .set(auth)
+      .send({ type: "blob.generate-client-token", payload: { pathname: "uploads/2026/12/x.png", clientPayload: null, multipart: false } })
+      .expect(503);
+  });
+
   it("requires an editor", async () => {
     const viewer = bearer(await tokenFor("viewer"));
     await api().post("/api/v1/admin/uploads/video").set(viewer).attach("file", PNG, "x.mp4").expect(403);

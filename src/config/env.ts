@@ -71,6 +71,12 @@ const schema = z
     UPLOAD_MAX_MB: z.coerce.number().positive().default(5),
     /** Videos (MP4/WebM) are held in memory while uploading: keep this modest. */
     UPLOAD_VIDEO_MAX_MB: z.coerce.number().positive().default(50),
+    /**
+     * Vercel Blob read-write token. When set, uploads are stored in Vercel Blob (a public store)
+     * instead of the local disk, and the admin uploads files straight to Blob (no 4.5 MB limit).
+     * Vercel adds it automatically when a Blob store is connected to the project.
+     */
+    BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
 
     /** First admin account, created by `npm run db:seed` when no admin exists. */
     ADMIN_NAME: z.string().default("VELOC Owner"),
