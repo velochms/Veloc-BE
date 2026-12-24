@@ -8,6 +8,8 @@ beforeAll(async () => {
 });
 
 const submit = (body: object, key = LEADS_KEY) => api().post("/api/v1/leads").set("x-api-key", key).send(body);
+/** The fields the website's contact form requires besides name and email. */
+const CONTACT = { form: "contact", phone: "+1 415 555 0134", service: "Web Development", subject: "Website rebuild", message: "We would like a quote for a new site." };
 
 describe("lead intake (website)", () => {
   it("requires the API key", async () => {
@@ -16,7 +18,7 @@ describe("lead intake (website)", () => {
   });
 
   it("stores a valid submission and drops honeypot spam", async () => {
-    const res = await submit({ form: "contact", name: "Lena", email: "lena@acme.io", subject: "Website", message: "Hi" }).expect(201);
+    const res = await submit({ ...CONTACT, name: "Lena", email: "lena@acme.io" }).expect(201);
     expect(res.body.data.id).toMatch(/^[0-9a-f-]{36}$/);
     await submit({ form: "contact", name: "Bot", email: "bot@spam.io", website: "x" }).expect(202);
     const list = await api().get("/api/v1/admin/leads?q=bot@spam.io").set(auth).expect(200);
@@ -25,8 +27,10 @@ describe("lead intake (website)", () => {
 
   it("rejects invalid JSON and invalid fields", async () => {
     await api().post("/api/v1/leads").set("x-api-key", LEADS_KEY).set("content-type", "application/json").send("{bad").expect(400);
-    const res = await submit({ form: "contact", name: "", email: "nope" }).expect(422);
+    const res = await submit({ ...CONTACT, name: "", email: "nope" }).expect(422);
     expect(res.body.error.details.fields).toEqual({ name: "Name is required", email: "Email is not valid" });
+    const missing = await submit({ form: "contact", name: "A", email: "a@b.io" }).expect(422);
+    expect(Object.keys(missing.body.error.details.fields).sort()).toEqual(["message", "phone", "service", "subject"]);
   });
 });
 
@@ -76,7 +80,7 @@ describe("leads admin", () => {
   });
 
   it("moves a new lead to contacted on first reply", async () => {
-    const created = await submit({ form: "contact", name: "New One", email: "new@one.io" }).expect(201);
+    const created = await submit({ ...CONTACT, name: "New One", email: "new@one.io" }).expect(201);
     const res = await api()
       .post(`/api/v1/admin/leads/${created.body.data.id}/reply`)
       .set(auth)
@@ -87,7 +91,7 @@ describe("leads admin", () => {
   });
 
   it("escapes client text in the rendered email", async () => {
-    const created = await submit({ form: "contact", name: "<script>x</script>", email: "xss@one.io", message: "<img src=x>" }).expect(201);
+    const created = await submit({ ...CONTACT, name: "<script>x</script>", email: "xss@one.io", message: "<img src=x> in the message" }).expect(201);
     const res = await api()
       .post(`/api/v1/admin/leads/${created.body.data.id}/reply/preview`)
       .set(auth)

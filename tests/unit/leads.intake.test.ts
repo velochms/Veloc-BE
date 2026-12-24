@@ -9,10 +9,13 @@ const lead = (body: Record<string, unknown>) => {
   return r.lead;
 };
 
+/** A contact form submission that passes the website's own validation. */
+const ok = { form: "contact", name: "Jane", email: "jane@co.io", phone: "+1 415 555 0134", service: "Other", subject: "Hello", message: "A message of ten+ chars" };
+
 describe("buildLead", () => {
   it("maps the contact form and normalises the email", () => {
-    const l = lead({ form: "contact", name: " Jane ", email: "Jane@Example.COM", phoneNo: "+1 555", subject: "Hi", message: "Hello", service: "Web Development" });
-    expect(l).toMatchObject({ type: "contact", name: "Jane", email: "jane@example.com", phone: "+1 555", subject: "Hi", service: "Web Development" });
+    const l = lead({ form: "contact", name: " Jane ", email: "Jane@Example.COM", phoneNo: "+1 415 555 0134", company: "", subject: "New site", message: "Hello, we need a quote.", service: "Web Development" });
+    expect(l).toMatchObject({ type: "contact", name: "Jane", email: "jane@example.com", phone: "+1 415 555 0134", company: "", subject: "New site", service: "Web Development" });
     expect(l.source).toBe("Website · /contact");
   });
 
@@ -46,8 +49,32 @@ describe("buildLead", () => {
       throw new Error("expected an error");
     };
     expect(fail({ form: "newsletter", name: "a", email: "a@b.io" }).details).toEqual({ fields: { form: expect.any(String) } });
-    expect(fail({ form: "contact", email: "nope" }).details).toEqual({ fields: { name: "Name is required", email: "Email is not valid" } });
-    expect(fail({ form: "contact", name: "x".repeat(121), email: "a@b.io" }).status).toBe(422);
+    expect(fail({ ...ok, name: "", email: "nope" }).details).toEqual({ fields: { name: "Name is required", email: "Email is not valid" } });
+    expect(fail({ ...ok, name: "x".repeat(121) }).status).toBe(422);
     expect(fail([]).status).toBe(400);
+  });
+
+  it("applies the contact form's own rules (company is the only optional field)", () => {
+    const errors = (body: Record<string, unknown>) => {
+      try {
+        buildLead({ ...ok, ...body }, meta);
+        return {};
+      } catch (e) {
+        return ((e as AppError).details as { fields: Record<string, string> }).fields;
+      }
+    };
+    expect(errors({})).toEqual({});
+    expect(errors({ company: "" })).toEqual({});
+    expect(errors({ phone: "", service: "", subject: "", message: "" })).toEqual({
+      phone: "Phone number is required", service: "Please select a service", subject: "Subject is required", message: "Message is required",
+    });
+    expect(errors({ phone: "call me" }).phone).toBe("Please enter a valid phone number");
+    expect(errors({ phone: "+1 555 01" }).phone).toBe("Phone number must be at least 10 digits");
+    expect(errors({ company: "x".repeat(101) }).company).toBe("Company name must not exceed 100 characters");
+    expect(errors({ subject: "Hi" }).subject).toBe("Subject must be at least 3 characters");
+    expect(errors({ message: "Too short" }).message).toBe("Message must be at least 10 characters");
+    expect(errors({ message: "x".repeat(1001) }).message).toBe("Message must not exceed 1000 characters");
+    // Other forms keep their own, looser rules.
+    expect(() => buildLead({ form: "hipaa-review", name: "Rae", email: "rae@clinic.io" }, meta)).not.toThrow();
   });
 });

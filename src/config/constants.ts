@@ -19,6 +19,25 @@ export const SERVICE_NAMES = [
   "Shopify Development",
 ] as const;
 
+/**
+ * Options of the "Service" dropdown on the website's contact form (/contact), in its order.
+ * Kept in step with SERVICE_OPTIONS in the website's app/contact/ContactClient.js.
+ */
+export const CONTACT_SERVICES = [
+  "Web Development",
+  "Mobile App Development",
+  "Backend Development",
+  "Artificial Intelligence",
+  "UI/UX Design",
+  "Shopify Development",
+  "Blockchain Development",
+  "Dedicated Teams & Developers",
+  "Healthcare Software",
+  "HIPAA Compliance Review",
+  "Law Firm Automation",
+  "Other",
+] as const;
+
 export const INSIGHT_CATEGORIES = [
   "Health Tech",
   "Teams & Hiring",

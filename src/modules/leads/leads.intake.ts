@@ -98,6 +98,28 @@ function dedicatedDeveloperDetails(raw: Record<string, unknown>): { details: Lea
   return { details, subject: subject.slice(0, 200) };
 }
 
+/**
+ * The website's contact form (/contact) asks for Name, Email, Phone No., Company (optional),
+ * Service, Subject and Message. These are its own validation rules, so a lead that passed the
+ * form is never rejected here, and anything else posting as "contact" gets the same checks.
+ * The service is not matched against CONTACT_SERVICES: a new option on the website must not
+ * cause leads to be dropped.
+ */
+function contactProblems(v: Record<MappedField, string>): FieldErrors {
+  const f: FieldErrors = {};
+  if (!v.phone) f.phone = "Phone number is required";
+  else if (!/^[\d\s\-+()]+$/.test(v.phone)) f.phone = "Please enter a valid phone number";
+  else if (v.phone.replace(/\D/g, "").length < 10) f.phone = "Phone number must be at least 10 digits";
+  if (v.company.length > 100) f.company = "Company name must not exceed 100 characters";
+  if (!v.service) f.service = "Please select a service";
+  if (!v.subject) f.subject = "Subject is required";
+  else if (v.subject.length < 3) f.subject = "Subject must be at least 3 characters";
+  if (!v.message) f.message = "Message is required";
+  else if (v.message.length < 10) f.message = "Message must be at least 10 characters";
+  else if (v.message.length > 1000) f.message = "Message must not exceed 1000 characters";
+  return f;
+}
+
 export type IntakeResult = { spam: true } | { spam: false; lead: NewLead };
 
 /** Validates and normalises a submission. Throws a 400/422 AppError when it is not acceptable. */
@@ -123,6 +145,7 @@ export function buildLead(body: unknown, meta: { ip: string | null; userAgent: s
   for (const [k, max] of Object.entries(LIMITS)) {
     if (v[k as MappedField].length > max) fields[k] = `Must be at most ${max} characters`;
   }
+  if (type === "contact") Object.assign(fields, { ...contactProblems(v), ...fields });
   if (Object.keys(fields).length) throw Errors.validation(fields);
 
   const extra = type === "dedicated-developer" ? dedicatedDeveloperDetails(raw) : { details: [], subject: "" };

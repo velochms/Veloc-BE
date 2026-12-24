@@ -107,8 +107,11 @@ function bodyHtml(message: string) {
 /** What the client told us, echoed back so they can check it. */
 export function summaryRows(lead: Lead): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
+  // Contact form: the visitor's own fields, in the form's order.
+  if (lead.type === "contact" && lead.phone) rows.push({ label: "Phone No.", value: lead.phone });
   if (lead.company) rows.push({ label: "Company", value: lead.company });
   if (lead.type === "contact" && lead.service) rows.push({ label: "Service", value: lead.service });
+  if (lead.type === "contact" && lead.subject) rows.push({ label: "Subject", value: lead.subject });
   if (lead.stage) rows.push({ label: "Where you are today", value: lead.stage });
   for (const d of lead.details ?? []) rows.push(d);
   if (lead.budget) rows.push({ label: "Budget", value: lead.budget });

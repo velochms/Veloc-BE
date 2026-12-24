@@ -123,7 +123,7 @@ Unknown or unpublished slug → **404** `{ "error": { "code": "NOT_FOUND", … }
 | `coverImage` | Absolute URL, or `""`: keep the site's current fallback/placeholder when empty |
 | `seoTitle` / `seoDescription` | May be `""`: fall back to `title` / `excerpt` in `generateMetadata` |
 | `featured` | Use for the highlighted/hero post on the listing page |
-| `body` | Plain-text Markdown in **one fixed shape** (below) |
+| `body` | Markdown in **one fixed shape** (below): plain text plus inline links |
 
 **`body` format.** The admin editor always saves this exact structure, matching the website's article layout:
 
@@ -148,7 +148,8 @@ Another paragraph.
 - Blocks are separated by a blank line.
 - Paragraphs before the first `## ` are the **intro**. The first intro paragraph is the lead.
 - Each `## Heading` starts a **section**: its paragraphs, then its bullet list (`- ` lines).
-- No bold, links or images: render as plain text.
+- Paragraphs and bullet points may contain **inline links** to site pages: `[web development](/services/web-development)`. Render them as links (see below). Headings never contain links.
+- No bold or images: everything else is plain text.
 
 Parser that maps it to the site's existing layout:
 
@@ -179,6 +180,37 @@ export function parseArticle(md: string): Article {
   return article;
 }
 ```
+
+**Inline links.** Articles link to the site's service pages (`/services/...`, `/staff-augmentation`, `/health-tech`, `/law-firm`, `/hippa`, `/contact`). Render each paragraph and bullet through this helper instead of printing the string, or the raw `[text](/path)` will show:
+
+```tsx
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+const LINK = /\[([^\]\n]+)\]\(([^()\s]+)\)/g;
+
+/** Paragraph or bullet text with its [text](url) links rendered. */
+export function RichText({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(LINK)) {
+    const [raw, label, href] = m;
+    out.push(text.slice(last, m.index));
+    out.push(
+      href.startsWith("/")
+        ? <Link key={m.index} href={href} className="font-semibold text-[#4230c4] underline underline-offset-4">{label}</Link>
+        : <a key={m.index} href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#4230c4] underline underline-offset-4">{label}</a>,
+    );
+    last = m.index + raw.length;
+  }
+  out.push(text.slice(last));
+  return <>{out}</>;
+}
+
+// <p>{paragraph}</p>  →  <p><RichText text={paragraph} /></p>
+```
+
+For text that must stay plain (meta descriptions, JSON-LD, the table of contents) strip links with `text.replace(LINK, "$1")`.
 
 ### 2.5 Next.js (App Router) fetching example
 
@@ -243,17 +275,21 @@ Body:
 | `form` | **yes** | – | Always `"contact"` for the contact page |
 | `name` | **yes** | 120 | Also accepted as `fullName` |
 | `email` | **yes** | 200 | Must be a valid email. Also accepted as `workEmail` |
-| `phone` | no | 40 | Also `phoneNo`, `phoneNumber` |
-| `company` | no | 160 | Also `companyName` |
-| `subject` | no | 200 | Default: `"Website enquiry"` |
-| `service` | no | 120 | The service the visitor picked, if the form has one |
-| `budget` | no | 80 | |
-| `message` | no | 5000 | Also `helpWith`, `additionalInfo`, `requirements` |
+| `phone` | **yes** | 40 | Digits, spaces, `+ - ( )`; at least 10 digits. Also `phoneNo`, `phoneNumber` |
+| `company` | no | 100 | Also `companyName` |
+| `service` | **yes** | 120 | An option of the form's Service dropdown (see below) |
+| `subject` | **yes** | 200 | At least 3 characters |
+| `message` | **yes** | 1000 | 10–1000 characters (other forms: optional, up to 5000). Also `helpWith`, `additionalInfo`, `requirements` |
+| `budget` | no | 80 | Not on the contact form; used by other forms |
 | `stage` | no | 200 | Also `whereAreYou` |
 | `sourceUrl` | no | 200 | Page path the form was sent from, e.g. `"/contact"` |
 | `website` | no | – | Honeypot: if the form already has a hidden `website` field, its value is passed through automatically. Do **not** add new fields for this |
 
 Unknown extra fields are ignored. Strings are trimmed; the email is stored in lowercase.
+
+These are the contact form's own validation rules (`app/contact/ContactClient.js`), with the same error messages, so a submission that passed the form is always accepted. Other forms (`dedicated-developer`, `hipaa-review`) only require `name` and `email`.
+
+Service options, in the dropdown's order: Web Development, Mobile App Development, Backend Development, Artificial Intelligence, UI/UX Design, Shopify Development, Blockchain Development, Dedicated Teams & Developers, Healthcare Software, HIPAA Compliance Review, Law Firm Automation, Other. Another value is still accepted and stored as sent.
 
 Responses:
 
@@ -315,7 +351,7 @@ await saveLead(body, req.headers.get("user-agent") ?? ""); // ← the only added
 ```bash
 curl -X POST https://veloc-backend.vercel.app/api/v1/leads \
   -H "Content-Type: application/json" -H "x-api-key: $LEADS_API_KEY" \
-  -d '{"form":"contact","name":"Test User","email":"test@example.com","message":"Hello"}'
+  -d '{"form":"contact","name":"Test User","email":"test@example.com","phone":"+1 415 555 0134","service":"Other","subject":"API test","message":"Testing the lead API."}'
 # → 201 {"data":{"id":"…"}}. Delete the test lead from the admin afterwards.
 ```
 
