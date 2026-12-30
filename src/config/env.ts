@@ -5,11 +5,14 @@
  */
 import { z } from "zod";
 
-const bool = (def: boolean) =>
-  z
-    .enum(["true", "false", "1", "0"])
-    .optional()
-    .transform((v) => (v === undefined ? def : v === "true" || v === "1"));
+/** "true"/"false"/"1"/"0"/"yes"/"no", case-insensitive, ignoring spaces and surrounding quotes. */
+const flag = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().replace(/^["']|["']$/g, "").trim().toLowerCase() : v),
+  z.enum(["true", "false", "1", "0", "yes", "no"]).optional(),
+);
+const isOn = (v: string) => v === "true" || v === "1" || v === "yes";
+
+const bool = (def: boolean) => flag.transform((v) => (v === undefined ? def : isOn(v)));
 
 const csv = z
   .string()
@@ -50,10 +53,7 @@ const schema = z
     SMTP_HOST: z.string().trim().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     /** true = TLS from the start (port 465). Empty: decided by the port. */
-    SMTP_SECURE: z
-      .enum(["true", "false", "1", "0"])
-      .optional()
-      .transform((v) => (v === undefined ? undefined : v === "true" || v === "1")),
+    SMTP_SECURE: flag.transform((v) => (v === undefined ? undefined : isOn(v))),
     SMTP_USER: z.string().trim().min(1).optional(),
     SMTP_PASS: z.string().optional(),
     /** Sender, e.g. "VELOC <hello@veloc.in>". Defaults to SMTP_USER. */
@@ -77,6 +77,8 @@ const schema = z
      * Vercel adds it automatically when a Blob store is connected to the project.
      */
     BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+    /** Connected Blob store id. On Vercel the SDK can then store files with OIDC auth, without the token. */
+    BLOB_STORE_ID: z.string().min(1).optional(),
 
     /** First admin account, created by `npm run db:seed` when no admin exists. */
     ADMIN_NAME: z.string().default("VELOC Owner"),

@@ -49,7 +49,7 @@ describe("uploads", () => {
   it("reports server-side uploads when Vercel Blob is not configured", async () => {
     const auth = bearer(await login());
     const res = await api().get("/api/v1/admin/uploads/config").set(auth).expect(200);
-    expect(res.body.data).toEqual({ mode: "server", maxImageMb: 5, maxVideoMb: 50 });
+    expect(res.body.data).toEqual({ mode: "server", storage: "disk", maxImageMb: 5, maxVideoMb: 50 });
     await api()
       .post("/api/v1/admin/uploads/client")
       .set(auth)

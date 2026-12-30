@@ -4,7 +4,7 @@ import multer from "multer";
 import { env } from "../../config/env.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import { created, ok } from "../../shared/http/response.js";
-import { BLOB_PREFIX, usesBlob } from "../../shared/storage/storage.js";
+import { BLOB_PREFIX, supportsDirectUpload, usesBlob } from "../../shared/storage/storage.js";
 import { requireRole } from "../auth/auth.middleware.js";
 import { uploadsService } from "./uploads.service.js";
 
@@ -49,7 +49,12 @@ uploadsAdminRouter.post("/video", requireRole("editor"), uploadVideo.single("fil
  * request bodies over 4.5 MB); "server": multipart POST to the routes above.
  */
 uploadsAdminRouter.get("/config", (_req, res) => {
-  ok(res, { mode: usesBlob ? "direct" : "server", maxImageMb: env.UPLOAD_MAX_MB, maxVideoMb: env.UPLOAD_VIDEO_MAX_MB });
+  ok(res, {
+    mode: supportsDirectUpload ? "direct" : "server",
+    storage: usesBlob ? "blob" : "disk",
+    maxImageMb: env.UPLOAD_MAX_MB,
+    maxVideoMb: env.UPLOAD_VIDEO_MAX_MB,
+  });
 });
 
 /**
@@ -58,7 +63,7 @@ uploadsAdminRouter.get("/config", (_req, res) => {
  * type's size limit. No completion callback is used: the admin saves the returned URL itself.
  */
 uploadsAdminRouter.post("/client", requireRole("editor"), async (req, res) => {
-  if (!usesBlob) throw Errors.unavailable("Direct uploads are not configured");
+  if (!supportsDirectUpload) throw Errors.unavailable("Direct uploads are not configured");
   const body = req.body as HandleUploadBody;
   if (body?.type !== "blob.generate-client-token") throw Errors.badRequest("Unsupported upload request");
 

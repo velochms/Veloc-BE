@@ -8,6 +8,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { del, put } from "@vercel/blob";
 import path from "node:path";
 import { env } from "../../config/env.js";
+import { Errors } from "../errors/app-error.js";
 
 export interface StoredFile {
   key: string;
@@ -26,6 +27,9 @@ export const UPLOADS_ROUTE = "/uploads";
 
 const localDriver: StorageDriver = {
   async put(key, data, mimeType) {
+    // Vercel's disk is read-only: say what is missing instead of failing with a generic error.
+    if (process.env.VERCEL)
+      throw Errors.unavailable("File storage is not configured: connect a Vercel Blob store to this project (BLOB_READ_WRITE_TOKEN) and redeploy");
     const file = path.join(UPLOADS_DIR, key);
     if (!file.startsWith(UPLOADS_DIR + path.sep)) throw new Error("Invalid storage key");
     await mkdir(path.dirname(file), { recursive: true });
@@ -57,7 +61,10 @@ const blobDriver: StorageDriver = {
   },
 };
 
-/** True when files go to Vercel Blob; the admin then uploads straight to Blob (see uploads routes). */
-export const usesBlob = Boolean(env.BLOB_READ_WRITE_TOKEN);
+/** Browser-direct uploads need the read-write token: upload tokens for the browser are signed with it. */
+export const supportsDirectUpload = Boolean(env.BLOB_READ_WRITE_TOKEN);
+
+/** Files go to Vercel Blob with the read-write token, or on Vercel with a connected store's id (OIDC auth). */
+export const usesBlob = supportsDirectUpload || Boolean(env.BLOB_STORE_ID && process.env.VERCEL);
 
 export const storage: StorageDriver = usesBlob ? blobDriver : localDriver;
