@@ -54,6 +54,9 @@ export function createApp(): Express {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
+  app.get("/", (_req, res) => {
+    res.json({ name: "VELOC API", status: "ok", health: "/health", api: "/api/v1" });
+  });
   app.use("/health", healthRouter);
   app.use(
     UPLOADS_ROUTE,

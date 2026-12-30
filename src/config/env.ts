@@ -93,10 +93,15 @@ const schema = z
   });
 
 function load() {
-  const parsed = schema.safeParse(process.env);
+  // An empty variable (e.g. `PORT=` or a blank value in the Vercel dashboard) means "not set".
+  const source = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ""));
+  const parsed = schema.safeParse(source);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".") || "(root)"}: ${i.message}`);
-    console.error(`Invalid environment configuration:\n${lines.join("\n")}`);
+    const message = `Invalid environment configuration:\n${lines.join("\n")}`;
+    console.error(message);
+    // Serverless (Vercel): throw so api/index.js can report it, instead of an opaque crash.
+    if (process.env.VERCEL) throw new Error(message);
     process.exit(1);
   }
   const env = parsed.data;
