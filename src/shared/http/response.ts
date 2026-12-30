@@ -13,6 +13,10 @@ export const created = <T>(res: Response, data: T) => res.status(201).json({ dat
 
 export const noContent = (res: Response) => res.status(204).end();
 
-/** CDN/browser caching for public, read-only content. */
-export const publicCache = (res: Response, seconds = 60) =>
-  res.setHeader("Cache-Control", `public, max-age=${seconds}, s-maxage=${seconds * 5}, stale-while-revalidate=${seconds * 10}`);
+/**
+ * Caching for public, read-only content. Browsers always revalidate (max-age=0); the CDN keeps a copy
+ * for `seconds` and may serve it stale for up to `seconds * 3` more while it refreshes in the background.
+ * Keep it short: what is saved in the admin should reach the website within seconds.
+ */
+export const publicCache = (res: Response, seconds = 10) =>
+  res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${seconds * 3}`);

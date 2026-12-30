@@ -12,15 +12,15 @@ Scope: **only** these two things. Do not touch any other page, API or form.
 
 | | |
 |---|---|
-| Base URL | `https://veloc-backend.vercel.app/api/v1` |
+| Base URL | `https://veloc-be-psi.vercel.app/api/v1` |
 | Format | JSON in, JSON out (`Content-Type: application/json`) |
-| Blog endpoints | Public, no auth. Responses carry `Cache-Control: public, max-age=60, s-maxage=300` |
+| Blog endpoints | Public, no auth. Responses carry `Cache-Control: public, max-age=0, s-maxage=10, stale-while-revalidate=30`, so admin changes show within seconds |
 | Contact endpoint | Needs header `x-api-key: <LEADS_API_KEY>`. **Call it only from server code**, never from the browser |
 
 Environment variables to add to the website (Vercel → Settings → Environment Variables, and `.env.local`):
 
 ```bash
-VELOC_API_URL=https://veloc-backend.vercel.app   # no trailing slash, no /api/v1
+VELOC_API_URL=https://veloc-be-psi.vercel.app   # no trailing slash, no /api/v1
 LEADS_API_KEY=<same value as LEADS_API_KEY on the backend>   # server-only: never prefix with NEXT_PUBLIC_
 ```
 
@@ -220,28 +220,28 @@ const API = `${process.env.VELOC_API_URL}/api/v1`;
 
 export async function getPosts(params: Record<string, string | number> = {}) {
   const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
-  const res = await fetch(`${API}/insights?${qs}`, { next: { revalidate: 60 } });
+  const res = await fetch(`${API}/insights?${qs}`, { next: { revalidate: 10 } });
   if (!res.ok) throw new Error(`Blog list failed: ${res.status}`);
   return (await res.json()) as { data: Post[]; meta: { page: number; limit: number; total: number; totalPages: number } };
 }
 
 export async function getPost(slug: string) {
-  const res = await fetch(`${API}/insights/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
+  const res = await fetch(`${API}/insights/${encodeURIComponent(slug)}`, { next: { revalidate: 10 } });
   if (res.status === 404) return null; // → notFound()
   if (!res.ok) throw new Error(`Blog post failed: ${res.status}`);
   return ((await res.json()) as { data: Post & { body: string; related: Post[] } }).data;
 }
 
 export async function getCategories() {
-  const res = await fetch(`${API}/insights/categories`, { next: { revalidate: 300 } });
+  const res = await fetch(`${API}/insights/categories`, { next: { revalidate: 60 } });
   if (!res.ok) return [];
   return ((await res.json()) as { data: { category: string; count: number }[] }).data;
 }
 ```
 
-- `revalidate: 60` makes new or edited posts show up within about a minute without a redeploy.
+- `revalidate: 10` makes new or edited posts show up within about 10 seconds without a redeploy. Do not raise it: the backend already lets the CDN absorb traffic.
 - For `generateStaticParams`, page through `GET /insights?limit=50&page=N` until `page === meta.totalPages`, and set `export const dynamicParams = true` so posts published later still render.
-- If a cover image uses `next/image`, add the image host (the backend domain, e.g. `veloc-backend.vercel.app`) to `images.remotePatterns`, or use a plain `<img>`.
+- If a cover image uses `next/image`, add the image host (the backend domain, e.g. `veloc-be-psi.vercel.app`) to `images.remotePatterns`, or use a plain `<img>`.
 
 ---
 
@@ -349,7 +349,7 @@ await saveLead(body, req.headers.get("user-agent") ?? ""); // ← the only added
 ### 3.3 Quick test (from a terminal)
 
 ```bash
-curl -X POST https://veloc-backend.vercel.app/api/v1/leads \
+curl -X POST https://veloc-be-psi.vercel.app/api/v1/leads \
   -H "Content-Type: application/json" -H "x-api-key: $LEADS_API_KEY" \
   -d '{"form":"contact","name":"Test User","email":"test@example.com","phone":"+1 415 555 0134","service":"Other","subject":"API test","message":"Testing the lead API."}'
 # → 201 {"data":{"id":"…"}}. Delete the test lead from the admin afterwards.

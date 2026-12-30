@@ -25,7 +25,7 @@ insightsPublicRouter.get("/", async (req, res) => {
 });
 
 insightsPublicRouter.get("/categories", async (_req, res) => {
-  publicCache(res, 300);
+  publicCache(res, 60);
   ok(res, await insightsPublicService.categories());
 });
 
